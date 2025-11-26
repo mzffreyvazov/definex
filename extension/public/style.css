@@ -1,21 +1,21 @@
-/* Using system fonts for Chrome Web Store compliance */
-/* Open Sans fallback with similar system fonts */
+/* Geist font for modern design */
+@import url('https://fonts.cdnfonts.com/css/geist');
 
 #quick-def-popup {
   position: absolute !important;
   z-index: 2147483647 !important;
   background-color: #ffffff;
-  border: 1px solid #dcdcdc;
+  border: 1px solid #e5e7eb;
   border-radius: 8px;
-  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
-  padding: 16px;
-  min-width: 280px;
-  max-width: 400px;
+  box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.1), 0 4px 6px -4px rgba(0, 0, 0, 0.1);
+  padding: 20px 20px 24px 20px;
+  min-width: 320px;
+  max-width: 450px;
   width: auto;
-  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  font-family: 'Geist', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
   font-size: 14px;
   line-height: 1.5;
-  color: #333;
+  color: #1f2937;
   text-align: left;
   pointer-events: auto !important;
   /* Ensure consistent positioning across sites */
@@ -27,59 +27,54 @@
 /* =========================
    Skeleton Loading Styles
    ========================= */
+.qdp-skeleton {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.qdp-skeleton .skeleton-header {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
 .qdp-skeleton .skeleton-word {
-  width: 160px;
-  height: 20px;
-  border-radius: 6px;
-  background: linear-gradient(90deg, #eee 25%, #f5f5f5 50%, #eee 75%);
+  width: 120px;
+  height: 18px;
+  border-radius: 4px;
+  background: linear-gradient(90deg, #f0f0f0 25%, #e0e0e0 50%, #f0f0f0 75%);
   background-size: 400% 100%;
-  animation: qdp-shimmer 2.2s ease-in-out infinite;
+  animation: qdp-shimmer 1.5s ease-in-out infinite;
 }
 
 .qdp-skeleton .skeleton-pron {
-  width: 100px;
-  height: 14px;
-  margin-top: 6px;
-  border-radius: 6px;
-  background: linear-gradient(90deg, #eee 25%, #f5f5f5 50%, #eee 75%);
+  width: 70px;
+  height: 12px;
+  border-radius: 4px;
+  background: linear-gradient(90deg, #f0f0f0 25%, #e0e0e0 50%, #f0f0f0 75%);
   background-size: 400% 100%;
-  animation: qdp-shimmer 2.2s ease-in-out infinite;
+  animation: qdp-shimmer 1.5s ease-in-out infinite;
 }
 
-.qdp-skeleton .skeleton-icon {
-  width: 24px;
-  height: 24px;
-  border-radius: 50%;
-  background: linear-gradient(90deg, #eee 25%, #f5f5f5 50%, #eee 75%);
-  background-size: 400% 100%;
-  animation: qdp-shimmer 2.2s ease-in-out infinite;
+.qdp-skeleton .skeleton-body {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
 }
 
 .qdp-skeleton .skeleton-line {
-  height: 12px;
-  margin: 8px 0;
-  border-radius: 6px;
-  background: linear-gradient(90deg, #eee 25%, #f5f5f5 50%, #eee 75%);
+  height: 14px;
+  border-radius: 4px;
+  background: linear-gradient(90deg, #f0f0f0 25%, #e0e0e0 50%, #f0f0f0 75%);
   background-size: 400% 100%;
-  animation: qdp-shimmer 2.2s ease-in-out infinite;
+  animation: qdp-shimmer 1.5s ease-in-out infinite;
 }
 
-.qdp-skeleton .skeleton-line.w-95 { width: 95%; }
+.qdp-skeleton .skeleton-line.w-full { width: 100%; }
 .qdp-skeleton .skeleton-line.w-90 { width: 90%; }
-.qdp-skeleton .skeleton-line.w-85 { width: 85%; }
-.qdp-skeleton .skeleton-line.w-80 { width: 80%; }
 .qdp-skeleton .skeleton-line.w-75 { width: 75%; }
 .qdp-skeleton .skeleton-line.w-60 { width: 60%; }
-
-.qdp-skeleton .skeleton-translation {
-  height: 16px;
-  width: 220px;
-  margin: 8px 0 10px 0;
-  border-radius: 6px;
-  background: linear-gradient(90deg, #e6f0ff 25%, #f0f6ff 50%, #e6f0ff 75%);
-  background-size: 400% 100%;
-  animation: qdp-shimmer 2.2s ease-in-out infinite;
-}
 
 @keyframes qdp-shimmer {
   0% { background-position: 200% 0; }
@@ -96,7 +91,7 @@
 .qdp-error {
   padding: 20px !important;
   text-align: center !important;
-  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif !important;
+  font-family: 'Geist', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif !important;
   line-height: 1.5 !important;
   border: 1px solid #ffcdd2 !important;
   background: linear-gradient(135deg, #ffebee 0%, #fff 100%) !important;
@@ -120,229 +115,262 @@
 
 .qdp-header {
   display: flex;
-  align-items: flex-start;
-  justify-content: flex-start;
-  gap: 20px;
-  border-bottom: 1px solid #eee;
-  padding-bottom: 12px;
-  margin-bottom: 12px;
-  min-height: 32px;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 0;
 }
 
 .qdp-header-content {
   display: flex;
-  flex-direction: column;
-  gap: 4px;
-  flex: 0 1 auto;
+  align-items: center;
+  gap: 12px;
+  flex: 1 1 auto;
   min-width: 0;
 }
 
 .qdp-header-main {
   display: flex;
   align-items: center;
-  gap: 6px;
+  gap: 12px;
   flex-wrap: wrap;
 }
 
 .qdp-actions {
   display: flex;
   align-items: center;
-  gap: 5px;
+  gap: 8px;
   flex-shrink: 0;
-  margin-left: auto;
 }
 
 .qdp-word {
   font-size: 20px;
-  font-weight: 600;
-  color: #000;
+  font-weight: 500;
+  color: #111827;
+  line-height: 0.85;
+  padding: 0;
+  margin: 0;
+  display: block;
 }
 
 .qdp-pron {
-  font-size: 16px;
-  color: #555;
+  font-size: 14px;
+  color: #6b7280;
+  line-height: 0.85;
+  padding: 0;
+  margin: 0;
+  display: block;
+}
+
+/* Icon Button Base Styles */
+.qdp-icon-btn {
+  background: none;
+  border: none;
+  cursor: pointer;
+  padding: 6px;
+  border-radius: 6px;
+  transition: background-color 0.15s ease;
+  color: #199ebf;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.qdp-icon-btn:hover {
+  background-color: #f3f4f6;
+}
+
+.qdp-icon-btn svg {
+  width: 16px;
+  height: 16px;
 }
 
 #qdp-audio-btn {
   background: none;
   border: none;
-  font-size: 18px;
   cursor: pointer;
-  padding: 0 5px;
-  border-radius: 4px;
-  transition: background-color 0.2s, transform 0.2s;
+  padding: 6px;
+  border-radius: 6px;
+  transition: background-color 0.15s ease;
   color: #199ebf;
+  display: flex;
+  align-items: center;
+  justify-content: center;
 }
 
 #qdp-audio-btn:hover {
-  background-color: #e0f2f7;
-  transform: scale(1.1);
+  background-color: #f3f4f6;
+}
+
+#qdp-audio-btn svg {
+  width: 16px;
+  height: 16px;
 }
 
 /* Save Button Styles */
 #qdp-save-btn {
   background: none;
   border: none;
-  font-size: 16px;
   cursor: pointer;
-  padding: 2px 5px;
-  border-radius: 4px;
-  transition: all 0.2s;
+  padding: 6px;
+  border-radius: 6px;
+  transition: background-color 0.15s ease;
   color: #199ebf;
+  display: flex;
+  align-items: center;
+  justify-content: center;
 }
 
 #qdp-save-btn:hover {
-  background-color: #e0f2f7;
-  transform: scale(1.1);
+  background-color: #f3f4f6;
+}
+
+#qdp-save-btn svg {
+  width: 16px;
+  height: 16px;
 }
 
 /* TTS Button Styles */
-#qdp-tts-phrase-btn, #qdp-tts-original-btn {
+#qdp-tts-phrase-btn, #qdp-tts-original-btn, #qdp-tts-word-btn {
   background: none;
   border: none;
-  font-size: 16px;
   cursor: pointer;
-  padding: 2px 5px;
-  border-radius: 4px;
-  transition: background-color 0.2s, transform 0.2s;
-  margin-left: 5px;
+  padding: 6px;
+  border-radius: 6px;
+  transition: background-color 0.15s ease;
   color: #199ebf;
+  display: flex;
+  align-items: center;
+  justify-content: center;
 }
 
-#qdp-tts-phrase-btn:hover, #qdp-tts-original-btn:hover {
-  background-color: #e0f2f7;
-  transform: scale(1.1);
+#qdp-tts-phrase-btn:hover, #qdp-tts-original-btn:hover, #qdp-tts-word-btn:hover {
+  background-color: #f3f4f6;
 }
 
-/* Translation header styles */
+#qdp-tts-phrase-btn svg, #qdp-tts-original-btn svg, #qdp-tts-word-btn svg {
+  width: 16px;
+  height: 16px;
+}
+
+/* Translation header styles - word/phrase translation */
 .qdp-translation-header {
   display: flex;
-  align-items: baseline;
-  gap: 8px;
-  background-color: #f8f9fa;
-  padding: 8px 12px;
-  border-radius: 0;
-  margin-bottom: 10px;
-  border-left: 3px solid #199ebf;
-}
-
-.qdp-translation-label {
-  font-size: 12px;
-  font-weight: 600;
-  color: #199ebf;
-  text-transform: uppercase;
-  letter-spacing: 0.5px;
-  line-height: 1.2;
+  flex-direction: column;
+  align-items: flex-start;
+  padding-bottom: 12px;
+  margin-bottom: 12px;
+  border-bottom: 1px solid #f3f4f6;
 }
 
 .qdp-word-translation {
-  font-size: 16px;
-  font-weight: 500;
-  color: #333;
+  font-size: 18px;
+  font-weight: 450;
+  color: #199ebf;
   line-height: 1.2;
 }
 
-/* Definition translation styles */
+/* Definition translation styles - indented with arrow */
 .qdp-definition-translation {
-  font-size: 14px;
-  color: #2d5016;
-  font-weight: 500;
-  margin: 8px 0;
-  padding: 10px 14px;
-  background: linear-gradient(135deg, #f0f8f0 0%, #e8f5e8 100%);
-  border-radius: 0;
-  border: 1px solid #d4edda;
-  border-left: 3px solid #28a745;
-  box-shadow: 0 2px 4px rgba(40, 167, 69, 0.1);
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  padding-left: 12px;
+  padding-bottom: 12px;
+  margin-bottom: 0;
+  border-bottom: 1px solid #f3f4f6;
 }
 
-.qdp-definition-translation .qdp-translation-label {
-  font-size: 11px;
-  font-weight: 700;
-  color: #28a745;
-  text-transform: uppercase;
-  letter-spacing: 0.5px;
-  margin-right: 6px;
-}
-
-/* Example translation styles */
-.qdp-example-translation {
-  font-size: 12px;
-  color: #555;
-  margin-top: 6px;
-  padding: 4px 8px;
-  background-color: #ffffff;
-  border-radius: 3px;
-  font-style: normal;
-  border: 1px solid #e3f2fd;
-  position: relative;
-}
-
-.qdp-example-translation::before {
-  content: "→";
+.qdp-definition-translation .qdp-corner-arrow {
   color: #199ebf;
-  font-weight: bold;
-  margin-right: 6px;
+  flex-shrink: 0;
+  margin-top: 2px;
 }
 
+.qdp-definition-translation .qdp-def-translation-text {
+  font-size: 15px;
+  color: #4b5563;
+  line-height: 1.5;
+}
+
+/* Definition content wrapper for spacing */
+.qdp-definition-content {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+/* Body container */
 .qdp-body {
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: 0;
 }
 
 .qdp-definition {
   font-size: 15px;
-  line-height: 1.5;
-  margin-bottom: 6px;
-  color: #2c3e50;
+  line-height: 1.6;
+  color: #1f2937;
 }
 
-.qdp-example {
-  color: #666;
-  font-style: italic;
-  border-left: 3px solid #199ebf;
-  padding-left: 10px;
+.qdp-definition .qdp-def-text {
+  color: #1f2937;
 }
-/* Add this to your style.css file */
 
 .qdp-pos {
-  font-weight: 600;
+  font-weight: 500;
   font-style: italic;
-  color: #199ebf;
+  color: #009eeb;
   margin-right: 8px;
-  background-color: #e0f2f7;
+  background-color: hsl(191, 75%, 94%);
   padding: 2px 6px;
-  border-radius: 3px;
-  font-size: 12px;
+  border-radius: 4px;
+  font-size: 13px;
   text-transform: lowercase;
 }
 
-/* ... (all your existing styles) ... */
-
-/* ADD THIS NEW RULE */
+/* Definition Block Styles */
 .qdp-definition-block:not(:last-child) {
   margin-bottom: 16px;
-  padding-bottom: 12px;
-  border-bottom: 1px dashed #ddd;
+  padding-bottom: 16px;
+  border-bottom: 1px dashed #e5e7eb;
 }
 
 .qdp-definition-block {
-  padding: 4px 0;
+  padding: 0;
 }
 
-/* MODIFIED to work inside the new block structure */
+/* Example styles - clean left border accent */
 .qdp-example {
-  color: #666;
-  font-style: italic;
   border-left: 3px solid #199ebf;
-  padding: 8px 12px;
-  margin: 8px 0;
-  background-color: #f8fbff;
-  border-radius: 0;
-  font-size: 13px;
-  line-height: 1.4;
-  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  padding-left: 16px;
+  margin-top: 16px;
+  background-color: transparent;
+  font-family: 'Geist', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+}
+
+.qdp-example-text {
+  color: #1f2937;
+  font-size: 14px;
+  line-height: 1.5;
+  margin-bottom: 4px;
+  font-style: normal;
+}
+
+.qdp-example-text .qdp-highlight {
+  color: #199ebf;
+  font-weight: 500;
+}
+
+.qdp-example-translation {
+  font-size: 14px;
+  color: #4b5563;
+  font-style: italic;
+  line-height: 1.5;
+}
+
+.qdp-example-translation .qdp-highlight {
+  color: #199ebf;
+  font-weight: 500;
 }
 
 /* ===============================================

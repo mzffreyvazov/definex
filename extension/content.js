@@ -167,28 +167,16 @@ function getSourceDisplayName(source) {
 // Build skeleton loading HTML for the popup while we fetch data
 function buildSkeletonPlaceholder(isSentence) {
   const definitionLines = isSentence
-    ? '<div class="skeleton-line w-95"></div><div class="skeleton-line w-90"></div><div class="skeleton-line w-85"></div><div class="skeleton-line w-80"></div>'
-    : '<div class="skeleton-line w-90"></div><div class="skeleton-line w-75"></div><div class="skeleton-line w-60"></div>';
-
-  const translationHeader = isSentence
-    ? '<div class="skeleton-translation"></div>'
-    : '';
+    ? '<div class="skeleton-line w-full"></div><div class="skeleton-line w-90"></div><div class="skeleton-line w-75"></div>'
+    : '<div class="skeleton-line w-full"></div><div class="skeleton-line w-75"></div>';
 
   return `
     <div class="qdp-skeleton">
-      <div class="qdp-header">
-        <div class="qdp-header-content">
-          <div class="skeleton-word"></div>
-          <div class="skeleton-pron"></div>
-        </div>
-        <div class="qdp-actions">
-          <div class="skeleton-icon"></div>
-          <div class="skeleton-icon"></div>
-          <div class="skeleton-icon"></div>
-        </div>
+      <div class="skeleton-header">
+        <div class="skeleton-word"></div>
+        <div class="skeleton-pron"></div>
       </div>
-      ${translationHeader}
-      <div class="qdp-body">
+      <div class="skeleton-body">
         ${definitionLines}
       </div>
     </div>
@@ -396,59 +384,70 @@ function formatData(data, ttsEnabled = false, enableTtsForWord = false) {
   const isPhrase = words.length > 1;
   const isSingleWord = words.length === 1;
 
-  // Start with the header, including translation if available
+  // Start with the header - clean design with word, pronunciation and action buttons
   let headerHTML = `
     <div class="qdp-header">
       <div class="qdp-header-content">
-        <div class="qdp-header-main">
-          <span class="qdp-word">${word}</span>
-          <span class="qdp-pron">${pronunciation ? pronunciation.pron : ''}</span>
-        </div>
+        <span class="qdp-word">${word}</span>
+        <span class="qdp-pron">${pronunciation ? pronunciation.pron : ''}</span>
       </div>
       <div class="qdp-actions">
         ${audioUrl ? `<button id="qdp-audio-btn" class="qdp-icon-btn" title="Play pronunciation" data-audio-src="${audioUrl}">
-          <svg width="15" height="15" viewBox="0 0 15 15" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
-            <path d="M7.46968 1.05085C7.64122 1.13475 7.75 1.30904 7.75 1.5V13.5C7.75 13.691 7.64122 13.8653 7.46968 13.9492C7.29813 14.0331 7.09377 14.0119 6.94303 13.8947L3.2213 11H1.5C0.671571 11 0 10.3284 0 9.5V5.5C0 4.67158 0.671573 4 1.5 4H3.2213L6.94303 1.10533C7.09377 0.988085 7.29813 0.966945 7.46968 1.05085ZM6.75 2.52232L3.69983 4.89468C3.61206 4.96294 3.50405 5 3.39286 5H1.5C1.22386 5 1 5.22386 1 5.5V9.5C1 9.77615 1.22386 10 1.5 10H3.39286C3.50405 10 3.61206 10.0371 3.69983 10.1053L6.75 12.4777V2.52232ZM10.2784 3.84804C10.4623 3.72567 10.7106 3.77557 10.833 3.95949C12.2558 6.09798 12.2558 8.90199 10.833 11.0405C10.7106 11.2244 10.4623 11.2743 10.2784 11.1519C10.0944 11.0296 10.0445 10.7813 10.1669 10.5973C11.4111 8.72728 11.4111 6.27269 10.1669 4.40264C10.0445 4.21871 10.0944 3.97041 10.2784 3.84804ZM12.6785 1.43044C12.5356 1.2619 12.2832 1.24104 12.1147 1.38386C11.9462 1.52667 11.9253 1.77908 12.0681 1.94762C14.7773 5.14488 14.7773 9.85513 12.0681 13.0524C11.9253 13.2209 11.9462 13.4733 12.1147 13.6161C12.2832 13.759 12.5356 13.7381 12.6785 13.5696C15.6406 10.0739 15.6406 4.92612 12.6785 1.43044Z" fill="currentColor" fill-rule="evenodd" clip-rule="evenodd"></path>
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon>
+            <path d="M15.54 8.46a5 5 0 0 1 0 7.07"></path>
+            <path d="M19.07 4.93a10 10 0 0 1 0 14.14"></path>
           </svg>
         </button>` : ''}
         ${isPhrase && ttsEnabled ? `<button id="qdp-tts-phrase-btn" class="qdp-icon-btn" title="Play phrase with TTS" data-tts-text="${word}">
-          <svg width="15" height="15" viewBox="0 0 15 15" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
-            <path d="M7.46968 1.05085C7.64122 1.13475 7.75 1.30904 7.75 1.5V13.5C7.75 13.691 7.64122 13.8653 7.46968 13.9492C7.29813 14.0331 7.09377 14.0119 6.94303 13.8947L3.2213 11H1.5C0.671571 11 0 10.3284 0 9.5V5.5C0 4.67158 0.671573 4 1.5 4H3.2213L6.94303 1.10533C7.09377 0.988085 7.29813 0.966945 7.46968 1.05085ZM6.75 2.52232L3.69983 4.89468C3.61206 4.96294 3.50405 5 3.39286 5H1.5C1.22386 5 1 5.22386 1 5.5V9.5C1 9.77615 1.22386 10 1.5 10H3.39286C3.50405 10 3.61206 10.0371 3.69983 10.1053L6.75 12.4777V2.52232ZM10.2784 3.84804C10.4623 3.72567 10.7106 3.77557 10.833 3.95949C12.2558 6.09798 12.2558 8.90199 10.833 11.0405C10.7106 11.2244 10.4623 11.2743 10.2784 11.1519C10.0944 11.0296 10.0445 10.7813 10.1669 10.5973C11.4111 8.72728 11.4111 6.27269 10.1669 4.40264C10.0445 4.21871 10.0944 3.97041 10.2784 3.84804ZM12.6785 1.43044C12.5356 1.2619 12.2832 1.24104 12.1147 1.38386C11.9462 1.52667 11.9253 1.77908 12.0681 1.94762C14.7773 5.14488 14.7773 9.85513 12.0681 13.0524C11.9253 13.2209 11.9462 13.4733 12.1147 13.6161C12.2832 13.759 12.5356 13.7381 12.6785 13.5696C15.6406 10.0739 15.6406 4.92612 12.6785 1.43044Z" fill="currentColor" fill-rule="evenodd" clip-rule="evenodd"></path>
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon>
+            <path d="M15.54 8.46a5 5 0 0 1 0 7.07"></path>
+            <path d="M19.07 4.93a10 10 0 0 1 0 14.14"></path>
           </svg>
         </button>` : ''}
         ${isSingleWord && enableTtsForWord ? `<button id="qdp-tts-word-btn" class="qdp-icon-btn" title="Play word with TTS" data-tts-text="${word}">
-          <svg width="15" height="15" viewBox="0 0 15 15" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
-            <path d="M7.46968 1.05085C7.64122 1.13475 7.75 1.30904 7.75 1.5V13.5C7.75 13.691 7.64122 13.8653 7.46968 13.9492C7.29813 14.0331 7.09377 14.0119 6.94303 13.8947L3.2213 11H1.5C0.671571 11 0 10.3284 0 9.5V5.5C0 4.67158 0.671573 4 1.5 4H3.2213L6.94303 1.10533C7.09377 0.988085 7.29813 0.966945 7.46968 1.05085ZM6.75 2.52232L3.69983 4.89468C3.61206 4.96294 3.50405 5 3.39286 5H1.5C1.22386 5 1 5.22386 1 5.5V9.5C1 9.77615 1.22386 10 1.5 10H3.39286C3.50405 10 3.61206 10.0371 3.69983 10.1053L6.75 12.4777V2.52232ZM10.2784 3.84804C10.4623 3.72567 10.7106 3.77557 10.833 3.95949C12.2558 6.09798 12.2558 8.90199 10.833 11.0405C10.7106 11.2244 10.4623 11.2743 10.2784 11.1519C10.0944 11.0296 10.0445 10.7813 10.1669 10.5973C11.4111 8.72728 11.4111 6.27269 10.1669 4.40264C10.0445 4.21871 10.0944 3.97041 10.2784 3.84804ZM12.6785 1.43044C12.5356 1.2619 12.2832 1.24104 12.1147 1.38386C11.9462 1.52667 11.9253 1.77908 12.0681 1.94762C14.7773 5.14488 14.7773 9.85513 12.0681 13.0524C11.9253 13.2209 11.9462 13.4733 12.1147 13.6161C12.2832 13.759 12.5356 13.7381 12.6785 13.5696C15.6406 10.0739 15.6406 4.92612 12.6785 1.43044Z" fill="currentColor" fill-rule="evenodd" clip-rule="evenodd"></path>
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon>
+            <path d="M15.54 8.46a5 5 0 0 1 0 7.07"></path>
+            <path d="M19.07 4.93a10 10 0 0 1 0 14.14"></path>
           </svg>
         </button>` : ''}
         <button id="qdp-save-btn" class="qdp-icon-btn" title="Save word" data-word-data='${JSON.stringify(data).replace(/'/g, "&#39;")}'>
-          <svg width="15" height="15" viewBox="0 0 15 15" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
-            <path d="M3 2.5C3 2.22386 3.22386 2 3.5 2H11.5C11.7761 2 12 2.22386 12 2.5V13.5C12 13.6818 11.9014 13.8492 11.7424 13.9373C11.5834 14.0254 11.3891 14.0203 11.235 13.924L7.5 11.5896L3.765 13.924C3.61087 14.0203 3.41659 14.0254 3.25762 13.9373C3.09864 13.8492 3 13.6818 3 13.5V2.5ZM4 3V12.5979L6.97 10.7416C7.29427 10.539 7.70573 10.539 8.03 10.7416L11 12.5979V3H4Z" fill="currentColor" fill-rule="evenodd" clip-rule="evenodd"></path>
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M19 21l-7-5-7 5V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z"></path>
           </svg>
         </button>
       </div>
     </div>
   `;
 
-  // Add translation header if available
+  // Add translation header if available (clean cyan text, no label)
   if (translation) {
     headerHTML += `
       <div class="qdp-translation-header">
-        <span class="qdp-translation-label">Translation:</span>
         <span class="qdp-word-translation">${translation}</span>
       </div>
     `;
   }
 
+  // Helper function to highlight word in sentence
+  const highlightWord = (sentence, wordToHighlight) => {
+    if (!sentence || !wordToHighlight) return sentence;
+    const regex = new RegExp(`\\b(${wordToHighlight})\\b`, 'gi');
+    return sentence.replace(regex, '<span class="qdp-highlight">$1</span>');
+  };
+
   // Generate HTML for each definition block
   const definitionsHTML = data.definition.map(def => {
     // Generate HTML for each example within this definition
     const examplesHTML = def.example.map(ex => {
-      let exampleHTML = `<div class="qdp-example">${ex.text}`;
+      let exampleHTML = `<div class="qdp-example">`;
+      exampleHTML += `<div class="qdp-example-text">${highlightWord(ex.text, word)}</div>`;
       
       // Add translation if available
       if (ex.translation) {
-        exampleHTML += `<div class="qdp-example-translation">${ex.translation}</div>`;
+        exampleHTML += `<div class="qdp-example-translation">${highlightWord(ex.translation, translation)}</div>`;
       }
       exampleHTML += `</div>`;
       return exampleHTML;
@@ -458,20 +457,24 @@ function formatData(data, ttsEnabled = false, enableTtsForWord = false) {
     let definitionHTML = `
       <div class="qdp-definition-block">
         <div class="qdp-definition">
-          <span class="qdp-pos">${def.pos}</span>
-          ${def.text}
+          <span class="qdp-pos">${def.pos}</span><span class="qdp-def-text">${def.text}</span>
         </div>
     `;
     
-    // Add definition translation if available
+    // Add definition translation if available (with corner arrow icon)
     if (def.translation) {
       definitionHTML += `
         <div class="qdp-definition-translation">
-          <span class="qdp-translation-label">Definition:</span> ${def.translation}
+          <svg class="qdp-corner-arrow" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <polyline points="15 10 20 15 15 20"></polyline>
+            <path d="M4 4v7a4 4 0 0 0 4 4h12"></path>
+          </svg>
+          <span class="qdp-def-translation-text">${def.translation}</span>
         </div>
       `;
     }
     
+    // Add examples after definition (and translation if present)
     definitionHTML += `${examplesHTML}</div>`;
     return definitionHTML;
   }).join('');

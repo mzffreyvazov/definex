@@ -58,7 +58,8 @@ function unmaskApiKey(key: string, originalKey: string): string {
 const sourceDescriptions: Record<string, string> = {
   cambridge: 'Fast and reliable definitions from Cambridge Dictionary via local server. Single words only.',
   'merriam-webster': "Authoritative definitions from America's most trusted dictionary. Single words only. Requires API key.",
-  gemini: 'AI-powered definitions from Google Gemini. Requires API key. Supports single words, phrases & sentences.'
+  gemini: 'AI-powered definitions from Google Gemini. Requires API key. Supports single words, phrases & sentences.',
+  openrouter: 'Access multiple free AI models through OpenRouter. Requires API key. Supports single words, phrases & sentences.'
 };
 
 // Column Header Component with three-dot menu
@@ -202,9 +203,13 @@ export function OptionsApp() {
   const [isLoaded, setIsLoaded] = useState(false);
   const [isSidebarCollapsed, setIsSidebarCollapsed] = useState(false);
 
-  const [preferredSource, setPreferredSource] = useState<'cambridge' | 'merriam-webster' | 'gemini'>('cambridge');
+  const [preferredSource, setPreferredSource] = useState<'cambridge' | 'merriam-webster' | 'gemini' | 'openrouter'>('cambridge');
   const [mwApiKey, setMwApiKey] = useState('');
   const [geminiApiKey, setGeminiApiKey] = useState('');
+  const [openrouterApiKey, setOpenrouterApiKey] = useState('');
+  const [openrouterModel, setOpenrouterModel] = useState('meta-llama/llama-3.2-3b-instruct:free');
+  const [openrouterModels, setOpenrouterModels] = useState<Array<{ id: string; name: string; description: string }>>([]);
+  const [loadingModels, setLoadingModels] = useState(false);
   const [elevenlabsApiKey, setElevenlabsApiKey] = useState('');
   const [sourceLanguage, setSourceLanguage] = useState('English');
   const [targetLanguage, setTargetLanguage] = useState('none');
@@ -240,6 +245,8 @@ export function OptionsApp() {
         preferredSource: 'cambridge',
         mwApiKey: '',
         geminiApiKey: '',
+        openrouterApiKey: '',
+        openrouterModel: 'meta-llama/llama-3.2-3b-instruct:free',
         elevenlabsApiKey: '',
         sourceLanguage: 'English',
         targetLanguage: 'none',
@@ -252,6 +259,8 @@ export function OptionsApp() {
         setPreferredSource(items.preferredSource);
         setMwApiKey(items.mwApiKey ? maskApiKey(items.mwApiKey) : '');
         setGeminiApiKey(items.geminiApiKey ? maskApiKey(items.geminiApiKey) : '');
+        setOpenrouterApiKey(items.openrouterApiKey ? maskApiKey(items.openrouterApiKey) : '');
+        setOpenrouterModel(items.openrouterModel || 'meta-llama/llama-3.2-3b-instruct:free');
         setElevenlabsApiKey(items.elevenlabsApiKey ? maskApiKey(items.elevenlabsApiKey) : '');
         setSourceLanguage(items.sourceLanguage);
         setTargetLanguage(items.targetLanguage);
@@ -268,6 +277,42 @@ export function OptionsApp() {
   useEffect(() => {
       setSelectedWords(new Set());
   }, [searchTerm, columnFilters]);
+
+  // Fetch OpenRouter free models when component loads
+  useEffect(() => {
+    const fetchFreeModels = async () => {
+      setLoadingModels(true);
+      try {
+        const response = await fetch(API_URLS.openrouterModels());
+        const data = await response.json();
+        if (data.models && data.models.length > 0) {
+          setOpenrouterModels(data.models);
+          console.log(`Loaded ${data.models.length} free non-reasoning models from OpenRouter`);
+        } else {
+          console.warn('No models returned from API, using fallback');
+          setFallbackModels();
+        }
+      } catch (error) {
+        console.error('Failed to fetch OpenRouter models:', error);
+        setFallbackModels();
+      } finally {
+        setLoadingModels(false);
+      }
+    };
+    
+    const setFallbackModels = () => {
+      // Common non-reasoning free models as fallback
+      setOpenrouterModels([
+        { id: 'meta-llama/llama-3.2-3b-instruct:free', name: 'Llama 3.2 3B Instruct', description: 'Fast and efficient small model' },
+        { id: 'meta-llama/llama-3.2-1b-instruct:free', name: 'Llama 3.2 1B Instruct', description: 'Lightweight model' },
+        { id: 'google/gemma-2-9b-it:free', name: 'Gemma 2 9B IT', description: 'Google\'s instruction-tuned model' },
+        { id: 'microsoft/phi-3-mini-128k-instruct:free', name: 'Phi-3 Mini 128K', description: 'Microsoft\'s compact model' },
+        { id: 'mistralai/mistral-7b-instruct:free', name: 'Mistral 7B Instruct', description: 'Efficient 7B parameter model' }
+      ]);
+    };
+    
+    fetchFreeModels();
+  }, []);
 
   // Handle clicking outside the table to deselect all
   useEffect(() => {
@@ -433,6 +478,7 @@ export function OptionsApp() {
     e.preventDefault();
     const realMw = unmaskApiKey(mwApiKey, (window as any)._orig_mw || '');
     const realGemini = unmaskApiKey(geminiApiKey, (window as any)._orig_gem || '');
+    const realOpenRouter = unmaskApiKey(openrouterApiKey, (window as any)._orig_or || '');
     const realEleven = unmaskApiKey(elevenlabsApiKey, (window as any)._orig_el || '');
 
     if (preferredSource === 'merriam-webster' && !realMw.trim()) {
@@ -441,6 +487,10 @@ export function OptionsApp() {
     }
     if (preferredSource === 'gemini' && !realGemini.trim()) {
       showStatus('Please enter a Gemini AI API key.', 'error');
+      return;
+    }
+    if (preferredSource === 'openrouter' && !realOpenRouter.trim()) {
+      showStatus('Please enter an OpenRouter API key.', 'error');
       return;
     }
     if (ttsEnabled && !realEleven.trim()) {
@@ -453,6 +503,8 @@ export function OptionsApp() {
         preferredSource,
         mwApiKey: realMw,
         geminiApiKey: realGemini,
+        openrouterApiKey: realOpenRouter,
+        openrouterModel,
         elevenlabsApiKey: realEleven,
         sourceLanguage,
         targetLanguage,
@@ -463,9 +515,11 @@ export function OptionsApp() {
       () => {
         (window as any)._orig_mw = realMw;
         (window as any)._orig_gem = realGemini;
+        (window as any)._orig_or = realOpenRouter;
         (window as any)._orig_el = realEleven;
         if (realMw) setMwApiKey(maskApiKey(realMw));
         if (realGemini) setGeminiApiKey(maskApiKey(realGemini));
+        if (realOpenRouter) setOpenrouterApiKey(maskApiKey(realOpenRouter));
         if (realEleven) setElevenlabsApiKey(maskApiKey(realEleven));
         showStatus('Settings saved!', 'success');
       }
@@ -704,9 +758,10 @@ export function OptionsApp() {
 
   useEffect(() => {
     // cache originals for masking behavior
-    chrome.storage.local.get(['mwApiKey', 'geminiApiKey', 'elevenlabsApiKey'], r => {
+    chrome.storage.local.get(['mwApiKey', 'geminiApiKey', 'openrouterApiKey', 'elevenlabsApiKey'], r => {
       (window as any)._orig_mw = r.mwApiKey || '';
       (window as any)._orig_gem = r.geminiApiKey || '';
+      (window as any)._orig_or = r.openrouterApiKey || '';
       (window as any)._orig_el = r.elevenlabsApiKey || '';
     });
   }, []);
@@ -730,7 +785,8 @@ export function OptionsApp() {
   const sourceDescription = sourceDescriptions[preferredSource] || '';
   const showMw = preferredSource === 'merriam-webster';
   const showGemini = preferredSource === 'gemini';
-  const showTranslation = preferredSource === 'gemini';
+  const showOpenRouter = preferredSource === 'openrouter';
+  const showTranslation = preferredSource === 'gemini' || preferredSource === 'openrouter';
   // Use the bundled asset URL so it is included in the extension build
   const logoSrc = logoUrl;
 
@@ -826,6 +882,12 @@ export function OptionsApp() {
                                   <CheckIcon />
                                 </RadixSelect.ItemIndicator>
                               </RadixSelect.Item>
+                              <RadixSelect.Item className="SelectItem" value="openrouter">
+                                <RadixSelect.ItemText>OpenRouter (Free AI Models)</RadixSelect.ItemText>
+                                <RadixSelect.ItemIndicator className="SelectItemIndicator">
+                                  <CheckIcon />
+                                </RadixSelect.ItemIndicator>
+                              </RadixSelect.Item>
                             </RadixSelect.Viewport>
                             <RadixSelect.ScrollDownButton className="SelectScrollButton">
                               <ChevronDownIcon />
@@ -890,6 +952,85 @@ export function OptionsApp() {
                               aistudio.google.com
                             </a>. 
                           </div>
+                        </div>
+                      </div>
+                    )}
+
+                    {showOpenRouter && (
+                      <div className="form-group">
+                        <div id="openrouter-api-section">
+                          <label htmlFor="openrouter-key">OpenRouter API Key:</label>
+                          <input
+                            type="password"
+                            id="openrouter-key"
+                            placeholder="Enter your OpenRouter API key here"
+                            value={openrouterApiKey}
+                            onFocus={() => setOpenrouterApiKey((window as any)._orig_or || '')}
+                            onBlur={() => setOpenrouterApiKey(openrouterApiKey ? maskApiKey(unmaskApiKey(openrouterApiKey, (window as any)._orig_or || '')) : '')}
+                            onChange={e => {
+                              const newValue = e.target.value;
+                              setOpenrouterApiKey(newValue);
+                              (window as any)._orig_or = newValue;
+                            }}
+                          />
+                          <div style={{ fontSize: 13, color: '#64748b', marginTop: 8 }}>
+                            Get your free API key from{' '}
+                            <a
+                              href="https://openrouter.ai/keys"
+                              target="_blank"
+                              rel="noreferrer"
+                              style={{ color: '#3b82f6' }}
+                            >
+                              openrouter.ai/keys
+                            </a>. Free tier includes 50 requests/day.
+                          </div>
+                        </div>
+                      </div>
+                    )}
+
+                    {showOpenRouter && (
+                      <div className="form-group" style={{ marginTop: 16 }}>
+                        <label htmlFor="openrouter-model">AI Model:</label>
+                        <RadixSelect.Root value={openrouterModel} onValueChange={v => setOpenrouterModel(v)}>
+                          <RadixSelect.Trigger id="openrouter-model" className="SelectTrigger" aria-label="OpenRouter Model">
+                            <RadixSelect.Value placeholder={loadingModels ? "Loading models..." : "Select a model"} />
+                            <RadixSelect.Icon className="SelectIcon">
+                              <ChevronDownIcon />
+                            </RadixSelect.Icon>
+                          </RadixSelect.Trigger>
+                          <RadixSelect.Portal>
+                            <RadixSelect.Content className="SelectContent" position="popper" side="bottom" align="start" sideOffset={6} avoidCollisions={false}>
+                              <RadixSelect.ScrollUpButton className="SelectScrollButton">
+                                <ChevronUpIcon />
+                              </RadixSelect.ScrollUpButton>
+                              <RadixSelect.Viewport className="SelectViewport">
+                                {loadingModels ? (
+                                  <div style={{ padding: '8px 12px', color: '#64748b', fontSize: 13 }}>
+                                    Loading models...
+                                  </div>
+                                ) : openrouterModels.length > 0 ? (
+                                  openrouterModels.map(model => (
+                                    <RadixSelect.Item key={model.id} className="SelectItem" value={model.id}>
+                                      <RadixSelect.ItemText>{model.name}</RadixSelect.ItemText>
+                                      <RadixSelect.ItemIndicator className="SelectItemIndicator">
+                                        <CheckIcon />
+                                      </RadixSelect.ItemIndicator>
+                                    </RadixSelect.Item>
+                                  ))
+                                ) : (
+                                  <div style={{ padding: '8px 12px', color: '#64748b', fontSize: 13 }}>
+                                    No models available
+                                  </div>
+                                )}
+                              </RadixSelect.Viewport>
+                              <RadixSelect.ScrollDownButton className="SelectScrollButton">
+                                <ChevronDownIcon />
+                              </RadixSelect.ScrollDownButton>
+                            </RadixSelect.Content>
+                          </RadixSelect.Portal>
+                        </RadixSelect.Root>
+                        <div style={{ fontSize: 13, color: '#64748b', marginTop: 8 }}>
+                          {loadingModels ? 'Fetching available free models from OpenRouter...' : `${openrouterModels.length} free models available. Different models may have different capabilities.`}
                         </div>
                       </div>
                     )}

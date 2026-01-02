@@ -10,7 +10,7 @@
  */
 
 // 🎯 MAIN TOGGLE: Change this to switch environments
-const USE_LOCAL_API = false; // Set to true for local development, false for production
+const USE_LOCAL_API = true; // Set to true for local development, false for production
 
 // Environment configurations
 const API_CONFIG = {
@@ -18,8 +18,11 @@ const API_CONFIG = {
     base: 'http://localhost:3000', // Adjust port as needed for your local server
     endpoints: {
       gemini: '/api/gemini',
+      openrouter: '/api/openrouter',
+      openrouterModels: '/api/openrouter/models/free',
       dictionary: '/api/dictionary/en',
       translate: '/api/translate',
+      translateOpenRouter: '/api/translate-openrouter',
       tts: '/api/tts'
     }
   },
@@ -27,8 +30,11 @@ const API_CONFIG = {
     base: 'https://definex.tech',
     endpoints: {
       gemini: '/api/gemini',
+      openrouter: '/api/openrouter',
+      openrouterModels: '/api/openrouter/models/free',
       dictionary: '/api/dictionary/en',
       translate: '/api/translate',
+      translateOpenRouter: '/api/translate-openrouter',
       tts: '/api/tts'
     }
   }
@@ -50,11 +56,20 @@ const API_URLS = {
   // Gemini AI endpoints
   gemini: (word, langParam = '') => `${currentConfig.base}${currentConfig.endpoints.gemini}/${encodeURIComponent(word)}${langParam}`,
   
+  // OpenRouter AI endpoints
+  openrouter: (word, langParam = '') => `${currentConfig.base}${currentConfig.endpoints.openrouter}/${encodeURIComponent(word)}${langParam}`,
+  
+  // OpenRouter models list
+  openrouterModels: () => `${currentConfig.base}${currentConfig.endpoints.openrouterModels}`,
+  
   // Dictionary endpoints
   dictionary: (word) => `${currentConfig.base}${currentConfig.endpoints.dictionary}/${encodeURIComponent(word)}`,
   
   // Translation endpoints
   translate: (text, langParam) => `${currentConfig.base}${currentConfig.endpoints.translate}/${encodeURIComponent(text)}${langParam}`,
+  
+  // OpenRouter Translation endpoint
+  translateOpenRouter: (text, langParam) => `${currentConfig.base}${currentConfig.endpoints.translateOpenRouter}/${encodeURIComponent(text)}${langParam}`,
   
   // Text-to-Speech endpoints
   tts: (text) => `${currentConfig.base}${currentConfig.endpoints.tts}/${encodeURIComponent(text)}`,

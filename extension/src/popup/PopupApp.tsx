@@ -10,7 +10,8 @@ const LANGUAGES = [
 const SOURCES = [
   { value: 'cambridge', label: 'Cambridge' },
   { value: 'merriam-webster', label: 'Merriam-Webster' },
-  { value: 'gemini', label: 'Gemini AI' }
+  { value: 'gemini', label: 'Gemini AI' },
+  { value: 'openrouter', label: 'OpenRouter' }
 ];
 
 export function PopupApp() {
@@ -88,7 +89,7 @@ export function PopupApp() {
     chrome.storage.local.set({ targetLanguage: value });
   };
 
-  const isGemini = preferredSource === 'gemini';
+  const isAI = preferredSource === 'gemini' || preferredSource === 'openrouter';
 
   return (
     <div className="popup-container">
@@ -135,8 +136,8 @@ export function PopupApp() {
               </select>
             </div>
 
-            {/* Language Options - only for Gemini */}
-            {isGemini && (
+            {/* Language Options - only for AI sources (Gemini/OpenRouter) */}
+            {isAI && (
               <>
                 <div className="setting-group">
                   <label className="setting-label">I'm learning</label>
@@ -167,9 +168,9 @@ export function PopupApp() {
               </>
             )}
 
-            {!isGemini && (
+            {!isAI && (
               <p className="setting-hint">
-                Switch to Gemini AI for language options
+                Switch to Gemini AI or OpenRouter for language options
               </p>
             )}
           </div>

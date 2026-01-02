@@ -245,11 +245,13 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
   if (message.type === 'getDefinition') {
     const word = message.word.toLowerCase();
 
-    // --- FETCH user settings, now including geminiApiKey ---
+    // --- FETCH user settings, now including geminiApiKey and openrouterApiKey ---
     chrome.storage.local.get([
       'preferredSource',
       'mwApiKey',
-      'geminiApiKey',           
+      'geminiApiKey',
+      'openrouterApiKey',
+      'openrouterModel',
       'elevenlabsApiKey',
       'sourceLanguage',
       'targetLanguage',
@@ -258,9 +260,11 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
       'ttsEnabled'
     ], (settings) => {
       const source = settings.preferredSource || 'cambridge';
-      const geminiKey = settings.geminiApiKey;    // <--- added
+      const geminiKey = settings.geminiApiKey;
+      const openrouterKey = settings.openrouterApiKey;
+      const openrouterModel = settings.openrouterModel || 'meta-llama/llama-4-maverick:free';
       const mwApiKey = settings.mwApiKey;
-      const elevenlabsApiKey = settings.elevenlabsApiKey; // <--- added
+      const elevenlabsApiKey = settings.elevenlabsApiKey;
       const sourceLanguage = settings.sourceLanguage || 'English';
       const targetLanguage = settings.targetLanguage || 'none';
       const cacheKey = `qdp_${source}_${word}_${settings.definitionScope}_${settings.exampleCount}_${sourceLanguage}_${targetLanguage}`;
@@ -277,8 +281,13 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
         const words = word.split(/\s+/).filter(w => w);
         const isPhrase = words.length >= 2 && words.length <= 5;
 
-        // Phrase fallback: use Gemini definition endpoint when available, regardless of preferred source
-        if (isPhrase && geminiKey && geminiKey.trim() && source !== 'gemini') {
+        // Phrase fallback: use AI definition endpoint (Gemini or OpenRouter) when available, regardless of preferred source
+        // Priority: 1) Gemini if available, 2) OpenRouter if available
+        const hasAiFallback = (geminiKey && geminiKey.trim()) || (openrouterKey && openrouterKey.trim());
+        const useGeminiFallback = isPhrase && geminiKey && geminiKey.trim() && source !== 'gemini' && source !== 'openrouter';
+        const useOpenRouterFallback = isPhrase && !useGeminiFallback && openrouterKey && openrouterKey.trim() && source !== 'gemini' && source !== 'openrouter';
+
+        if (useGeminiFallback) {
           const encodedWord = encodeURIComponent(word);
           // Build query params for source and target languages
           const params = new URLSearchParams();
@@ -307,6 +316,42 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
             .then(data => {
               if (data.error) {
                 throw new Error(`Gemini AI error: ${data.error}. Please try a different word or check your API configuration.`);
+              }
+              return normalizeGeminiData(data);
+            });
+        } else if (useOpenRouterFallback) {
+          const encodedWord = encodeURIComponent(word);
+          const params = new URLSearchParams();
+          if (sourceLanguage && sourceLanguage !== 'English') params.append('sourceLang', sourceLanguage);
+          if (targetLanguage && targetLanguage !== 'none') params.append('lang', targetLanguage);
+          const langParam = params.toString() ? `?${params.toString()}` : '';
+          const openrouterUrl = API_URLS.openrouter(word, langParam);
+          const fetchOpts = { 
+            headers: { 
+              'x-api-key': openrouterKey.trim(),
+              'x-openrouter-model': openrouterModel
+            } 
+          };
+          apiPromise = fetch(openrouterUrl, fetchOpts)
+            .then(res => {
+              if (!res.ok) {
+                if (res.status === 401) {
+                  throw new Error(`OpenRouter API authentication failed. Please verify your API key is correct and has not expired.`);
+                } else if (res.status === 402) {
+                  throw new Error(`OpenRouter API credits exhausted. Please add credits to your account or check your usage limits.`);
+                } else if (res.status === 429) {
+                  throw new Error(`OpenRouter API rate limit exceeded. Please wait a moment and try again, or check your API quota.`);
+                } else if (res.status >= 500) {
+                  throw new Error(`OpenRouter API server error (${res.status}). The service is temporarily unavailable, please try again later.`);
+                } else {
+                  throw new Error(`OpenRouter API request failed with status ${res.status}: ${res.statusText}. Please check your internet connection and try again.`);
+                }
+              }
+              return res.json();
+            })
+            .then(data => {
+              if (data.error) {
+                throw new Error(`OpenRouter AI error: ${data.error}. Please try a different word or check your API configuration.`);
               }
               return normalizeGeminiData(data);
             });
@@ -424,6 +469,97 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
               }
               return normalizeMwData(data);
             });
+        } else if (source === 'openrouter') {
+          // --- OpenRouter AI source ---
+          if (!openrouterKey || !openrouterKey.trim()) {
+            sendResponse({ 
+              status: 'error', 
+              message: 'OpenRouter is selected as your preferred source, but no API key is configured. Please add your OpenRouter API key in the extension options to use AI-powered definitions and translations.' 
+            });
+            return;
+          }
+
+          const encodedWord = encodeURIComponent(word);
+          const params = new URLSearchParams();
+          if (sourceLanguage && sourceLanguage !== 'English') params.append('sourceLang', sourceLanguage);
+          if (targetLanguage && targetLanguage !== 'none') params.append('lang', targetLanguage);
+          const langParam = params.toString() ? `?${params.toString()}` : '';
+          const openrouterUrl = API_URLS.openrouter(word, langParam);
+          const fetchOpts = { 
+            headers: { 
+              'x-api-key': openrouterKey.trim(),
+              'x-openrouter-model': openrouterModel
+            } 
+          };
+
+          const words = word.split(/\s+/).filter(w => w);
+          const isPhrase = words.length > 1;
+
+          if (isPhrase) {
+            apiPromise = fetch(openrouterUrl, fetchOpts)
+              .then(res => {
+                if (!res.ok) {
+                  if (res.status === 401) {
+                    throw new Error(`OpenRouter API authentication failed. Please verify your API key is correct.`);
+                  } else if (res.status === 429) {
+                    throw new Error(`OpenRouter API rate limit exceeded. Please wait a moment and try again.`);
+                  } else if (res.status === 402) {
+                    throw new Error(`OpenRouter credits exhausted. Please add credits or use a free model.`);
+                  } else {
+                    throw new Error(`OpenRouter API returned ${res.status}: ${res.statusText}`);
+                  }
+                }
+                return res.json();
+              })
+              .then(data => {
+                if (data.error) {
+                  throw new Error(data.error);
+                }
+                return normalizeGeminiData(data);
+              });
+          } else {
+            const cambridgeUrl = API_URLS.dictionary(word);
+            apiPromise = Promise.all([
+              fetch(openrouterUrl, fetchOpts)
+                .then(res => {
+                  if (!res.ok) {
+                    if (res.status === 401) {
+                      throw new Error(`OpenRouter API authentication failed. Please verify your API key is correct.`);
+                    } else if (res.status === 429) {
+                      throw new Error(`OpenRouter API rate limit exceeded. Please wait a moment and try again.`);
+                    } else if (res.status === 402) {
+                      throw new Error(`OpenRouter credits exhausted. Please add credits or use a free model.`);
+                    } else {
+                      throw new Error(`OpenRouter API request failed with status ${res.status}: ${res.statusText}.`);
+                    }
+                  }
+                  return res.json();
+                })
+                .then(data => {
+                  if (data.error) {
+                    throw new Error(`OpenRouter AI error: ${data.error}.`);
+                  }
+                  return data;
+                }),
+              fetch(cambridgeUrl).then(res => {
+                if (!res.ok) {
+                  console.warn(`Cambridge Dictionary API returned ${res.status}: ${res.statusText}`);
+                  return res.json().catch(() => null);
+                }
+                return res.json().catch(() => null);
+              })
+            ]).then(([openrouterData, cambridgeData]) => {
+              const normalized = normalizeGeminiData(openrouterData);
+              if (normalized && cambridgeData?.pronunciation?.length) {
+                const camPron = cambridgeData.pronunciation.find(p => p.url) || cambridgeData.pronunciation[0];
+                if (camPron && normalized.pronunciation && normalized.pronunciation[0]) {
+                  normalized.pronunciation[0].url ||= camPron.url;
+                  normalized.pronunciation[0].pron ||= camPron.pron;
+                }
+              }
+              return normalized;
+            });
+          }
         } else {
           const apiUrl = API_URLS.dictionary(word);
           apiPromise = fetch(apiUrl)
@@ -433,7 +569,7 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
                   if (word.length == 1) {
                     throw new Error(`Word "${word}" not found in Cambridge Dictionary. Please check the spelling or try a different word.`);
                   } else if (word.length > 1) {
-                    throw new Error(`Phrase "${word}" not found in Cambridge Dictionary. Please consider using Gemini as the source.`);
+                    throw new Error(`Phrase "${word}" not found in Cambridge Dictionary. Please consider using Gemini or OpenRouter as the source.`);
                   }
                 } else if (res.status >= 500) {
                   throw new Error(`Cambridge Dictionary API server error (${res.status}). The service is temporarily unavailable, please try again later.`);
@@ -494,10 +630,13 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
   if (message.type === 'translateSentence') {
     const sentence = message.text;
 
-    chrome.storage.local.get(['sourceLanguage', 'targetLanguage', 'ttsEnabled', 'elevenlabsApiKey', 'geminiApiKey'], (settings) => {
+    chrome.storage.local.get(['preferredSource', 'sourceLanguage', 'targetLanguage', 'ttsEnabled', 'elevenlabsApiKey', 'geminiApiKey', 'openrouterApiKey', 'openrouterModel'], (settings) => {
       const sourceLanguage = settings.sourceLanguage || 'English';
       const targetLanguage = settings.targetLanguage;
       const geminiKey = settings.geminiApiKey;
+      const openrouterKey = settings.openrouterApiKey;
+      const openrouterModel = settings.openrouterModel || 'meta-llama/llama-4-maverick:free';
+      const preferredSource = settings.preferredSource || 'cambridge';
       
       // Check if no target language is set
       if (!targetLanguage || targetLanguage === 'none') {
@@ -505,20 +644,33 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
         return;
       }
       
-      // Ensure Gemini API key is available for translation endpoint
-      if (!geminiKey || !geminiKey.trim()) {
-        sendResponse({ 
-          status: 'error', 
-          message: 'Translation requires Gemini AI, but no API key is configured. Please add your Gemini API key in the extension options to enable translation features.' 
-        });
-        return;
+      // Check for API key based on preferred source
+      const useOpenRouter = preferredSource === 'openrouter';
+      
+      if (useOpenRouter) {
+        if (!openrouterKey || !openrouterKey.trim()) {
+          sendResponse({ 
+            status: 'error', 
+            message: 'Translation requires OpenRouter AI, but no API key is configured. Please add your OpenRouter API key in the extension options to enable translation features.' 
+          });
+          return;
+        }
+      } else {
+        // Default to Gemini for translation if not using OpenRouter
+        if (!geminiKey || !geminiKey.trim()) {
+          sendResponse({ 
+            status: 'error', 
+            message: 'Translation requires Gemini AI, but no API key is configured. Please add your Gemini API key in the extension options to enable translation features.' 
+          });
+          return;
+        }
       }
       
       // Use a more robust encoding method that handles Unicode characters
       const encodedSentence = encodeURIComponent(sentence).replace(/[!'()*]/g, function(c) {
         return '%' + c.charCodeAt(0).toString(16);
       });
-      const cacheKey = `qdp_sentence_${encodedSentence}_${sourceLanguage}_${targetLanguage}`;
+      const cacheKey = `qdp_sentence_${encodedSentence}_${sourceLanguage}_${targetLanguage}_${useOpenRouter ? 'openrouter' : 'gemini'}`;
 
       chrome.storage.local.get(cacheKey, (result) => {
         if (result[cacheKey]) {
@@ -527,28 +679,37 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
           return;
         }
 
-        console.log(`Translating sentence: "${sentence}"`);
-        const encodedSentence = encodeURIComponent(sentence);
+        console.log(`Translating sentence: "${sentence}" using ${useOpenRouter ? 'OpenRouter' : 'Gemini'}`);
         // Build query params for source and target languages
         const params = new URLSearchParams();
         if (sourceLanguage && sourceLanguage !== 'English') params.append('sourceLang', sourceLanguage);
         params.append('lang', targetLanguage);
         const langParam = `?${params.toString()}`;
-        const translateUrl = API_URLS.translate(sentence, langParam);
+        
+        const translateUrl = useOpenRouter 
+          ? API_URLS.translateOpenRouter(sentence, langParam)
+          : API_URLS.translate(sentence, langParam);
+        
+        const headers = useOpenRouter 
+          ? { 'x-api-key': openrouterKey.trim(), 'x-openrouter-model': openrouterModel }
+          : { 'x-api-key': geminiKey.trim() };
 
-        fetch(translateUrl, { headers: { 'x-api-key': geminiKey.trim() } })
+        fetch(translateUrl, { headers })
           .then(res => {
             if (!res.ok) {
+              const apiName = useOpenRouter ? 'OpenRouter' : 'Gemini';
               if (res.status === 401) {
-                throw new Error(`Translation failed: Gemini API authentication failed. Please verify your API key is correct and has not expired.`);
+                throw new Error(`Translation failed: ${apiName} API authentication failed. Please verify your API key is correct.`);
               } else if (res.status === 403) {
-                throw new Error(`Translation failed: Gemini API access denied. Your API key may not have permission to access the translation service.`);
+                throw new Error(`Translation failed: ${apiName} API access denied. Your API key may not have permission to access the translation service.`);
               } else if (res.status === 429) {
-                throw new Error(`Translation failed: Gemini API rate limit exceeded. Please wait a moment and try again, or check your API quota.`);
+                throw new Error(`Translation failed: ${apiName} API rate limit exceeded. Please wait a moment and try again.`);
+              } else if (res.status === 402) {
+                throw new Error(`Translation failed: ${apiName} credits exhausted. Please add credits or use a free model.`);
               } else if (res.status >= 500) {
-                throw new Error(`Translation failed: Gemini API server error (${res.status}). The translation service is temporarily unavailable, please try again later.`);
+                throw new Error(`Translation failed: ${apiName} API server error (${res.status}). The translation service is temporarily unavailable.`);
               } else {
-                throw new Error(`Translation failed: API request returned status ${res.status}: ${res.statusText}. Please check your internet connection and try again.`);
+                throw new Error(`Translation failed: API request returned status ${res.status}: ${res.statusText}. Please check your internet connection.`);
               }
             }
             return res.json();
@@ -556,11 +717,11 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
           .then(data => {
             if (data.error) {
               if (data.error.includes('language')) {
-                throw new Error(`Translation failed: The target language "${targetLanguage}" is not supported or invalid. Please select a different target language in the options.`);
+                throw new Error(`Translation failed: The target language "${targetLanguage}" is not supported or invalid.`);
               } else if (data.error.includes('quota') || data.error.includes('limit')) {
-                throw new Error(`Translation failed: API quota exceeded. Please check your Gemini API usage limits and try again later.`);
+                throw new Error(`Translation failed: API quota exceeded. Please try again later.`);
               } else {
-                throw new Error(`Translation failed: ${data.error}. Please try again or select a different target language.`);
+                throw new Error(`Translation failed: ${data.error}. Please try again.`);
               }
             }
             
@@ -569,14 +730,13 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
           })
           .catch(error => {
             console.error(`Translation Error for sentence:`, error);
-            // Provide more specific error messages based on error type
             let userMessage = error.message;
             if (error.message.includes('fetch')) {
-              userMessage = `Translation failed: Unable to connect to the translation service. Please check your internet connection and try again.`;
+              userMessage = `Translation failed: Unable to connect to the translation service. Please check your internet connection.`;
             } else if (error.message.includes('JSON')) {
-              userMessage = `Translation failed: Invalid response from translation service. Please try again with a different sentence.`;
+              userMessage = `Translation failed: Invalid response from translation service. Please try again.`;
             } else if (!error.message.startsWith('Translation failed:')) {
-              userMessage = `Translation failed: ${error.message}. Please try again or check your API configuration.`;
+              userMessage = `Translation failed: ${error.message}. Please try again.`;
             }
             sendResponse({ status: 'error', message: userMessage });
           });

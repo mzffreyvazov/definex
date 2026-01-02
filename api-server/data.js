@@ -133,8 +133,8 @@ app.use(cors({
   origin: process.env.ALLOWED_ORIGINS ? process.env.ALLOWED_ORIGINS.split(',') : '*',
   credentials: true,
   methods: ['GET', 'POST', 'OPTIONS'],
-  // Added x-gemini-api-key so clients can supply their own Gemini key per request
-  allowedHeaders: ['Content-Type', 'Authorization', 'X-Requested-With', 'x-api-key', 'x-elevenlabs-api-key', 'x-gemini-api-key'],
+  // Added API key headers for Gemini, OpenRouter, and ElevenLabs
+  allowedHeaders: ['Content-Type', 'Authorization', 'X-Requested-With', 'x-api-key', 'x-elevenlabs-api-key', 'x-gemini-api-key', 'x-openrouter-api-key', 'x-openrouter-model'],
   exposedHeaders: ['X-Cache-Status', 'X-Response-Time', 'X-Rate-Limit-Remaining'],
   maxAge: 86400 // 24 hours preflight cache
 }));
@@ -159,7 +159,9 @@ app.get("/", (req, res) => {
     endpoints: {
       dictionary: "/api/dictionary/:language/:entry",
       gemini: "/api/gemini/:entry?lang=LANG",
+      openrouter: "/api/openrouter/:entry?lang=LANG",
       translate: "/api/translate/:sentence?lang=LANG",
+      translateOpenRouter: "/api/translate-openrouter/:sentence?lang=LANG",
       tts: "/api/tts/:text",
       ttsCustom: { method: "POST", path: "/api/tts" },
       cacheStats: "/api/cache/stats",
@@ -441,6 +443,16 @@ function getGeminiClient(req) {
   return new GoogleGenerativeAI(key);
 }
 
+// Helper to get OpenRouter API key from request headers or environment
+function getOpenRouterApiKey(req) {
+  return req.headers['x-openrouter-api-key'] || req.headers['x-api-key'] || process.env.OPENROUTER_API_KEY;
+}
+
+// Helper to get OpenRouter model from request headers or use default
+function getOpenRouterModel(req) {
+  return req.headers['x-openrouter-model'] || 'meta-llama/llama-3.2-3b-instruct:free';
+}
+
 // Function to build the prompt for the AI
 function getGeminiPrompt(word, sourceLanguage = 'English', targetLanguage = null) {
   // Determine if input is a single word or phrase
@@ -612,6 +624,118 @@ app.get("/api/gemini/:entry", async (req, res) => {
   }
 });
 
+// OpenRouter API endpoint for word/phrase definitions
+app.get("/api/openrouter/:entry", async (req, res) => {
+  let rawTextForErrorLog = null;
+  try {
+    const apiKey = getOpenRouterApiKey(req);
+    if (!apiKey) {
+      return res.status(400).json({ error: "Missing OpenRouter API key. Provide x-openrouter-api-key header or set OPENROUTER_API_KEY on server." });
+    }
+    
+    const word = decodeURIComponent(req.params.entry);
+    const sourceLanguage = req.query.sourceLang || 'English';
+    const targetLanguage = req.query.lang || null;
+    const model = getOpenRouterModel(req);
+    const prompt = getGeminiPrompt(word, sourceLanguage, targetLanguage); // Reuse the same prompt structure
+
+    // OpenRouter API call using OpenAI-compatible format
+    const response = await axios.post('https://openrouter.ai/api/v1/chat/completions', {
+      model: model,
+      messages: [
+        {
+          role: 'user',
+          content: prompt
+        }
+      ],
+      temperature: 0.3,
+      max_tokens: 2048
+    }, {
+      headers: {
+        'Authorization': `Bearer ${apiKey}`,
+        'Content-Type': 'application/json',
+        'HTTP-Referer': 'https://definex.tech',
+        'X-Title': 'DefineX Dictionary Extension'
+      },
+      timeout: 30000
+    });
+
+    let responseText = response.data.choices[0].message.content;
+    rawTextForErrorLog = responseText;
+
+    // Clean the AI's response before parsing (same as Gemini)
+    const jsonMatch = responseText.match(/```(json)?([\s\S]*?)```/);
+    if (jsonMatch && jsonMatch[2]) {
+      responseText = jsonMatch[2].trim();
+    }
+
+    const jsonResponse = JSON.parse(responseText);
+    
+    // Validate the response structure
+    if (jsonResponse.error) {
+      return res.status(404).json(jsonResponse);
+    }
+    
+    // Ensure basic structure exists
+    if (!jsonResponse.forms || !Array.isArray(jsonResponse.forms) || jsonResponse.forms.length === 0) {
+      console.warn("Invalid OpenRouter response structure:", jsonResponse);
+      return res.status(500).json({ error: "Invalid response structure from AI" });
+    }
+    
+    // Validate each form has required properties
+    jsonResponse.forms = jsonResponse.forms.map(form => ({
+      partOfSpeech: form.partOfSpeech || 'unknown',
+      definitions: (form.definitions || []).map(def => ({
+        definition: def.definition || 'No definition available',
+        definitionTranslation: def.definitionTranslation || null,
+        examples: Array.isArray(def.examples) ? def.examples : []
+      }))
+    }));
+    
+    // Ensure basic properties exist
+    if (!jsonResponse.word && !jsonResponse.phrase) {
+      jsonResponse.word = word;
+    }
+    
+    // Ensure pronunciation is a string or null, not undefined
+    if (typeof jsonResponse.pronunciation !== 'string') {
+      jsonResponse.pronunciation = '';
+    }
+
+    res.status(200).json(jsonResponse);
+  } catch (error) {
+    console.error("Error processing OpenRouter API response:", error.message);
+    if (rawTextForErrorLog) {
+      console.error("Original AI response text:", rawTextForErrorLog);
+    }
+    
+    // Handle specific OpenRouter errors
+    if (error.response) {
+      const status = error.response.status;
+      const errorData = error.response.data;
+      console.error("OpenRouter API error response:", JSON.stringify(errorData, null, 2));
+      
+      if (status === 401) {
+        return res.status(401).json({ error: "Invalid OpenRouter API key." });
+      } else if (status === 404) {
+        return res.status(404).json({ error: `Model not found. The model ID might be invalid or unavailable. Error: ${errorData?.error?.message || 'Unknown'}` });
+      } else if (status === 429) {
+        return res.status(429).json({ error: "OpenRouter rate limit exceeded. Please try again later or upgrade your plan." });
+      } else if (status === 402) {
+        return res.status(402).json({ error: "OpenRouter credits exhausted. Please add credits or use a free model." });
+      }
+    }
+    
+    const fallbackResponse = {
+      error: "Failed to process AI response",
+      details: error.message,
+      word: req.params.entry
+    };
+    
+    res.status(500).json(fallbackResponse);
+  }
+});
+
 // New endpoint for sentence translation
 app.get("/api/translate/:sentence", async (req, res) => {
   let rawTextForErrorLog = null;
@@ -676,6 +800,109 @@ app.get("/api/translate/:sentence", async (req, res) => {
     if (rawTextForErrorLog) {
       console.error("Original AI response text:", rawTextForErrorLog);
     }
+    res.status(500).json({ error: "Failed to translate sentence." });
+  }
+});
+
+// OpenRouter endpoint for sentence translation
+app.get("/api/translate-openrouter/:sentence", async (req, res) => {
+  let rawTextForErrorLog = null;
+  try {
+    const apiKey = getOpenRouterApiKey(req);
+    if (!apiKey) {
+      return res.status(400).json({ error: "Missing OpenRouter API key. Provide x-openrouter-api-key header or set OPENROUTER_API_KEY on server." });
+    }
+    
+    const sentence = decodeURIComponent(req.params.sentence);
+    const sourceLanguage = req.query.sourceLang || 'English';
+    const targetLanguage = req.query.lang || 'Azerbaijani';
+    const model = getOpenRouterModel(req);
+
+    const sourceLanguageNote = sourceLanguage && sourceLanguage !== 'English' 
+      ? `Note: The original sentence is in ${sourceLanguage}.`
+      : '';
+
+    const prompt = `
+    You are a professional translator. Your task is to translate the following ${sourceLanguage} sentence to ${targetLanguage} and provide contextual information.
+    ${sourceLanguageNote}
+
+    You MUST respond with ONLY a valid JSON object. Do not include any introductory text, explanations, or markdown formatting like \`\`\`json.
+
+    The JSON object must follow this exact structure:
+    {
+      "originalSentence": "the original sentence",
+      "sourceLanguage": "${sourceLanguage}",
+      "translation": "the sentence translated to ${targetLanguage}",
+      "targetLanguage": "${targetLanguage}",
+      "context": "brief explanation of the meaning or context if needed",
+      "keyPhrases": [
+        {
+          "original": "key phrase from original in ${sourceLanguage}",
+          "translation": "translation of this phrase to ${targetLanguage}",
+          "explanation": "brief explanation if needed"
+        }
+      ]
+    }
+
+    Sentence to translate: "${sentence}"
+
+    - Provide a natural, fluent translation that preserves the original meaning
+    - Include context only if the sentence has cultural references, idioms, or ambiguous meanings
+    - Include keyPhrases for important phrases, idioms, or terms that might be difficult to understand
+    - If the sentence cannot be translated meaningfully, return: {"error": "Unable to translate sentence"}
+  `;
+
+    // OpenRouter API call
+    const response = await axios.post('https://openrouter.ai/api/v1/chat/completions', {
+      model: model,
+      messages: [
+        {
+          role: 'user',
+          content: prompt
+        }
+      ],
+      temperature: 0.3,
+      max_tokens: 2048
+    }, {
+      headers: {
+        'Authorization': `Bearer ${apiKey}`,
+        'Content-Type': 'application/json',
+        'HTTP-Referer': 'https://definex.tech',
+        'X-Title': 'DefineX Dictionary Extension'
+      },
+      timeout: 30000
+    });
+
+    let responseText = response.data.choices[0].message.content;
+    rawTextForErrorLog = responseText;
+
+    // Clean the AI's response before parsing
+    const jsonMatch = responseText.match(/```(json)?([\s\S]*?)```/);
+    if (jsonMatch && jsonMatch[2]) {
+      responseText = jsonMatch[2].trim();
+    }
+
+    const jsonResponse = JSON.parse(responseText);
+    res.status(200).json(jsonResponse);
+
+  } catch (error) {
+    console.error("Error processing OpenRouter sentence translation:", error.message);
+    if (rawTextForErrorLog) {
+      console.error("Original AI response text:", rawTextForErrorLog);
+    }
+    
+    // Handle specific OpenRouter errors
+    if (error.response) {
+      const status = error.response.status;
+      if (status === 401) {
+        return res.status(401).json({ error: "Invalid OpenRouter API key." });
+      } else if (status === 429) {
+        return res.status(429).json({ error: "OpenRouter rate limit exceeded. Please try again later." });
+      } else if (status === 402) {
+        return res.status(402).json({ error: "OpenRouter credits exhausted. Please add credits or use a free model." });
+      }
+    }
+    
     res.status(500).json({ error: "Failed to translate sentence." });
   }
 });
@@ -818,6 +1045,80 @@ app.post("/api/tts", async (req, res) => {
     }
     
     res.status(500).json({ error: "Failed to generate text-to-speech audio." });
+  }
+});
+
+// OpenRouter Models API - Get list of available non-reasoning free models
+app.get("/api/openrouter/models/free", async (req, res) => {
+  try {
+    const response = await axios.get('https://openrouter.ai/api/v1/models', {
+      headers: {
+        'Content-Type': 'application/json'
+      },
+      timeout: 10000
+    });
+
+    const allModels = response.data.data;
+    
+    // Reasoning model patterns to exclude
+    const reasoningPatterns = [
+      /o1/i,           // OpenAI o1 series
+      /o3/i,           // OpenAI o3 series  
+      /r1/i,           // DeepSeek R1 series
+      /reasoning/i,    // Models with "reasoning" in name
+      /thinking/i,     // Models with "thinking" in name
+      /think/i,        // Models with "think" in name
+      /chain-of-thought/i,
+      /:thinking$/i    // Models ending with :thinking variant
+    ];
+    
+    // Filter for non-reasoning free models
+    const freeNonReasoningModels = allModels.filter(model => {
+      // Check if model is free (all pricing must be "0")
+      const isFree = model.pricing.prompt === "0" && 
+                     model.pricing.completion === "0" &&
+                     model.pricing.request === "0";
+      
+      // Check if model is a reasoning model by name patterns
+      const isReasoningModel = reasoningPatterns.some(pattern => 
+        pattern.test(model.id) || pattern.test(model.name)
+      );
+      
+      // Check for reasoning-specific parameters
+      const supportedParams = model.supported_parameters || [];
+      const hasReasoningParams = supportedParams.some(param =>
+        ['reasoning', 'thinking_budget', 'include_reasoning'].includes(param)
+      );
+      
+      return isFree && !isReasoningModel && !hasReasoningParams;
+    });
+
+    // Sort models by name for better UX
+    const sortedModels = freeNonReasoningModels.sort((a, b) => 
+      a.name.localeCompare(b.name)
+    );
+
+    // Return simplified model data
+    const simplifiedModels = sortedModels.map(model => ({
+      id: model.id,
+      name: model.name,
+      description: model.description,
+      contextLength: model.context_length
+    }));
+
+    console.log(`Found ${simplifiedModels.length} non-reasoning free models`);
+
+    res.status(200).json({ 
+      models: simplifiedModels,
+      count: simplifiedModels.length 
+    });
+    
+  } catch (error) {
+    console.error("Error fetching OpenRouter models:", error.message);
+    res.status(500).json({ 
+      error: "Failed to fetch models list",
+      message: error.message 
+    });
   }
 });
 

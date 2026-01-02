@@ -250,7 +250,8 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
       'preferredSource',
       'mwApiKey',
       'geminiApiKey',           
-      'elevenlabsApiKey',      
+      'elevenlabsApiKey',
+      'sourceLanguage',
       'targetLanguage',
       'definitionScope',
       'exampleCount',
@@ -260,8 +261,9 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
       const geminiKey = settings.geminiApiKey;    // <--- added
       const mwApiKey = settings.mwApiKey;
       const elevenlabsApiKey = settings.elevenlabsApiKey; // <--- added
+      const sourceLanguage = settings.sourceLanguage || 'English';
       const targetLanguage = settings.targetLanguage || 'none';
-      const cacheKey = `qdp_${source}_${word}_${settings.definitionScope}_${settings.exampleCount}_${targetLanguage}`;
+      const cacheKey = `qdp_${source}_${word}_${settings.definitionScope}_${settings.exampleCount}_${sourceLanguage}_${targetLanguage}`;
 
       chrome.storage.local.get(cacheKey, (result) => {
         if (result[cacheKey]) {
@@ -278,7 +280,11 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
         // Phrase fallback: use Gemini definition endpoint when available, regardless of preferred source
         if (isPhrase && geminiKey && geminiKey.trim() && source !== 'gemini') {
           const encodedWord = encodeURIComponent(word);
-          const langParam = targetLanguage !== 'none' ? `?lang=${encodeURIComponent(targetLanguage)}` : '';
+          // Build query params for source and target languages
+          const params = new URLSearchParams();
+          if (sourceLanguage && sourceLanguage !== 'English') params.append('sourceLang', sourceLanguage);
+          if (targetLanguage && targetLanguage !== 'none') params.append('lang', targetLanguage);
+          const langParam = params.toString() ? `?${params.toString()}` : '';
           const geminiUrl = API_URLS.gemini(word, langParam);
           const fetchOpts = { headers: { 'x-api-key': geminiKey.trim() } };
           apiPromise = fetch(geminiUrl, fetchOpts)
@@ -315,7 +321,11 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
           }
 
           const encodedWord = encodeURIComponent(word);
-          const langParam = targetLanguage !== 'none' ? `?lang=${encodeURIComponent(targetLanguage)}` : '';
+          // Build query params for source and target languages
+          const params = new URLSearchParams();
+          if (sourceLanguage && sourceLanguage !== 'English') params.append('sourceLang', sourceLanguage);
+          if (targetLanguage && targetLanguage !== 'none') params.append('lang', targetLanguage);
+          const langParam = params.toString() ? `?${params.toString()}` : '';
           const geminiUrl = API_URLS.gemini(word, langParam);
           const fetchOpts = { headers: { 'x-api-key': geminiKey.trim() } }; // <--- pass key
 
@@ -484,7 +494,8 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
   if (message.type === 'translateSentence') {
     const sentence = message.text;
 
-    chrome.storage.local.get(['targetLanguage', 'ttsEnabled', 'elevenlabsApiKey', 'geminiApiKey'], (settings) => {
+    chrome.storage.local.get(['sourceLanguage', 'targetLanguage', 'ttsEnabled', 'elevenlabsApiKey', 'geminiApiKey'], (settings) => {
+      const sourceLanguage = settings.sourceLanguage || 'English';
       const targetLanguage = settings.targetLanguage;
       const geminiKey = settings.geminiApiKey;
       
@@ -507,7 +518,7 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
       const encodedSentence = encodeURIComponent(sentence).replace(/[!'()*]/g, function(c) {
         return '%' + c.charCodeAt(0).toString(16);
       });
-      const cacheKey = `qdp_sentence_${encodedSentence}_${targetLanguage}`;
+      const cacheKey = `qdp_sentence_${encodedSentence}_${sourceLanguage}_${targetLanguage}`;
 
       chrome.storage.local.get(cacheKey, (result) => {
         if (result[cacheKey]) {
@@ -518,7 +529,11 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
 
         console.log(`Translating sentence: "${sentence}"`);
         const encodedSentence = encodeURIComponent(sentence);
-        const langParam = `?lang=${encodeURIComponent(targetLanguage)}`;
+        // Build query params for source and target languages
+        const params = new URLSearchParams();
+        if (sourceLanguage && sourceLanguage !== 'English') params.append('sourceLang', sourceLanguage);
+        params.append('lang', targetLanguage);
+        const langParam = `?${params.toString()}`;
         const translateUrl = API_URLS.translate(sentence, langParam);
 
         fetch(translateUrl, { headers: { 'x-api-key': geminiKey.trim() } })

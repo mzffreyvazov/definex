@@ -206,6 +206,7 @@ export function OptionsApp() {
   const [mwApiKey, setMwApiKey] = useState('');
   const [geminiApiKey, setGeminiApiKey] = useState('');
   const [elevenlabsApiKey, setElevenlabsApiKey] = useState('');
+  const [sourceLanguage, setSourceLanguage] = useState('English');
   const [targetLanguage, setTargetLanguage] = useState('none');
   const [definitionScope, setDefinitionScope] = useState<'relevant' | 'all'>('relevant');
   const [exampleCount, setExampleCount] = useState(1);
@@ -240,6 +241,7 @@ export function OptionsApp() {
         mwApiKey: '',
         geminiApiKey: '',
         elevenlabsApiKey: '',
+        sourceLanguage: 'English',
         targetLanguage: 'none',
         definitionScope: 'relevant',
         exampleCount: 1,
@@ -251,6 +253,7 @@ export function OptionsApp() {
         setMwApiKey(items.mwApiKey ? maskApiKey(items.mwApiKey) : '');
         setGeminiApiKey(items.geminiApiKey ? maskApiKey(items.geminiApiKey) : '');
         setElevenlabsApiKey(items.elevenlabsApiKey ? maskApiKey(items.elevenlabsApiKey) : '');
+        setSourceLanguage(items.sourceLanguage);
         setTargetLanguage(items.targetLanguage);
         setDefinitionScope(items.definitionScope);
         setExampleCount(items.exampleCount);
@@ -451,6 +454,7 @@ export function OptionsApp() {
         mwApiKey: realMw,
         geminiApiKey: realGemini,
         elevenlabsApiKey: realEleven,
+        sourceLanguage,
         targetLanguage,
         definitionScope,
         exampleCount,
@@ -894,13 +898,77 @@ export function OptionsApp() {
 
                 <div className="words-container" id="translation-section" style={{ marginBottom: 24 }}>
                   <div className="words-header">
-                    <h3>Translation Options</h3>
+                    <h3>Language Options</h3>
                     <span style={{ fontSize: 12, color: '#3b82f6', background: '#eff6ff', padding: '4px 8px', borderRadius: 4 }}>AI only</span>
                   </div>
                   {showTranslation && (
                     <div style={{ padding: 24 }}>
                       <div className="form-group">
-                        <label htmlFor="target-language">Translate to:</label>
+                        <label htmlFor="source-language">Content language (I'm learning):</label>
+                        <RadixSelect.Root value={sourceLanguage} onValueChange={v => setSourceLanguage(v)}>
+                          <RadixSelect.Trigger id="source-language" className="SelectTrigger" aria-label="Source language">
+                            <RadixSelect.Value placeholder="Select language" />
+                            <RadixSelect.Icon className="SelectIcon">
+                              <ChevronDownIcon />
+                            </RadixSelect.Icon>
+                          </RadixSelect.Trigger>
+                          <RadixSelect.Portal>
+                            <RadixSelect.Content className="SelectContent" position="popper" side="bottom" align="start" sideOffset={6} avoidCollisions={false}>
+                              <RadixSelect.ScrollUpButton className="SelectScrollButton">
+                                <ChevronUpIcon />
+                              </RadixSelect.ScrollUpButton>
+                              <RadixSelect.Viewport className="SelectViewport">
+                                {[
+                                  'English',
+                                  'Spanish',
+                                  'French',
+                                  'German',
+                                  'Italian',
+                                  'Portuguese',
+                                  'Russian',
+                                  'Turkish',
+                                  'Azerbaijani',
+                                  'Japanese',
+                                  'Chinese',
+                                  'Korean',
+                                  'Arabic',
+                                  'Hindi',
+                                  'Dutch',
+                                  'Polish',
+                                  'Swedish',
+                                  'Norwegian',
+                                  'Danish',
+                                  'Finnish',
+                                  'Greek',
+                                  'Hebrew',
+                                  'Thai',
+                                  'Vietnamese',
+                                  'Indonesian',
+                                  'Czech',
+                                  'Romanian',
+                                  'Hungarian',
+                                  'Ukrainian',
+                                ].map(lang => (
+                                  <RadixSelect.Item key={lang} className="SelectItem" value={lang}>
+                                    <RadixSelect.ItemText>{lang}</RadixSelect.ItemText>
+                                    <RadixSelect.ItemIndicator className="SelectItemIndicator">
+                                      <CheckIcon />
+                                    </RadixSelect.ItemIndicator>
+                                  </RadixSelect.Item>
+                                ))}
+                              </RadixSelect.Viewport>
+                              <RadixSelect.ScrollDownButton className="SelectScrollButton">
+                                <ChevronDownIcon />
+                              </RadixSelect.ScrollDownButton>
+                            </RadixSelect.Content>
+                          </RadixSelect.Portal>
+                        </RadixSelect.Root>
+                        <div style={{ fontSize: 13, color: '#64748b', marginTop: 8 }}>
+                          The language of the text you're reading and want to look up definitions for.
+                        </div>
+                      </div>
+                      <div className="form-group" style={{ marginTop: 20 }}>
+                        <label htmlFor="target-language">Translate to (my native language):</label>
                         <RadixSelect.Root value={targetLanguage} onValueChange={v => setTargetLanguage(v)}>
                           <RadixSelect.Trigger id="target-language" className="SelectTrigger" aria-label="Target language">
                             <RadixSelect.Value placeholder="Select language" />
@@ -916,6 +984,7 @@ export function OptionsApp() {
                               <RadixSelect.Viewport className="SelectViewport">
                                 {[
                                   'none',
+                                  'English',
                                   'Spanish',
                                   'French',
                                   'German',
@@ -925,10 +994,29 @@ export function OptionsApp() {
                                   'Turkish',
                                   'Azerbaijani',
                                   'Japanese',
+                                  'Chinese',
+                                  'Korean',
+                                  'Arabic',
+                                  'Hindi',
+                                  'Dutch',
+                                  'Polish',
+                                  'Swedish',
+                                  'Norwegian',
+                                  'Danish',
+                                  'Finnish',
+                                  'Greek',
+                                  'Hebrew',
+                                  'Thai',
+                                  'Vietnamese',
+                                  'Indonesian',
+                                  'Czech',
+                                  'Romanian',
+                                  'Hungarian',
+                                  'Ukrainian',
                                 ].map(lang => (
                                   <RadixSelect.Item key={lang} className="SelectItem" value={lang}>
                                     <RadixSelect.ItemText>
-                                      {lang === 'none' ? 'No Translation (Default)' : lang}
+                                      {lang === 'none' ? 'No Translation' : lang}
                                     </RadixSelect.ItemText>
                                     <RadixSelect.ItemIndicator className="SelectItemIndicator">
                                       <CheckIcon />
@@ -942,6 +1030,9 @@ export function OptionsApp() {
                             </RadixSelect.Content>
                           </RadixSelect.Portal>
                         </RadixSelect.Root>
+                        <div style={{ fontSize: 13, color: '#64748b', marginTop: 8 }}>
+                          Definitions and examples will be translated to this language.
+                        </div>
                       </div>
                     </div>
                   )}

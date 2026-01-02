@@ -601,7 +601,11 @@ select:focus, input:focus, .SelectTrigger:focus {
   min-width: var(--radix-select-trigger-width);
   overflow: hidden;
 }
-.SelectViewport { padding: 6px; }
+.SelectViewport {
+  padding: 6px;
+  max-height: 300px;
+  overflow-y: auto;
+}
 .SelectItem {
   font-size: 14px;
   line-height: 1;

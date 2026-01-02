@@ -442,12 +442,17 @@ function getGeminiClient(req) {
 }
 
 // Function to build the prompt for the AI
-function getGeminiPrompt(word, targetLanguage = null) {
+function getGeminiPrompt(word, sourceLanguage = 'English', targetLanguage = null) {
   // Determine if input is a single word or phrase
   const words = word.trim().split(/\s+/);
   const isPhrase = words.length > 1;
   const inputType = isPhrase ? 'phrase' : 'word';
   const inputLabel = isPhrase ? 'phrase' : 'word';
+  
+  // Source language instruction (for non-English content)
+  const sourceLanguageInstruction = sourceLanguage && sourceLanguage !== 'English'
+    ? `\n\nIMPORTANT: The ${inputType} "${word}" is in ${sourceLanguage}. Provide the definition and examples in ${sourceLanguage} context. The definition text should explain the meaning clearly.`
+    : '';
   
   // Translation instruction based on target language
   const translationInstruction = targetLanguage && targetLanguage !== 'none' 
@@ -472,8 +477,11 @@ function getGeminiPrompt(word, targetLanguage = null) {
                 "translation": "The example translated to ${targetLanguage}"`
     : '';
   
+  // Determine language for definition based on source language
+  const definitionLanguage = sourceLanguage && sourceLanguage !== 'English' ? sourceLanguage : 'English';
+  
   return `
-    You are a helpful linguistic expert API. Your task is to provide a detailed definition for the ${inputType}: "${word}".${translationInstruction}
+    You are a helpful linguistic expert API. Your task is to provide a detailed definition for the ${sourceLanguage} ${inputType}: "${word}".${sourceLanguageInstruction}${translationInstruction}
 
     You MUST respond with ONLY a valid JSON object. Do not include any introductory text, explanations, or markdown formatting like \`\`\`json.
 
@@ -486,22 +494,22 @@ function getGeminiPrompt(word, targetLanguage = null) {
           "partOfSpeech": "${isPhrase ? 'phrase type (e.g., idiom, compound noun, phrasal verb)' : 'part of speech (e.g., verb, noun)'}",
           "definitions": [
             {
-              "definition": "The clear and concise definition text."${definitionTranslationField},
+              "definition": "The clear and concise definition text in ${definitionLanguage}."${definitionTranslationField},
               "examples": [
                 {
-                  "text": "Example sentence 1."${exampleTranslationField}
+                  "text": "Example sentence 1 in ${sourceLanguage}."${exampleTranslationField}
                 },
                 {
-                  "text": "Example sentence 2."${exampleTranslationField}
+                  "text": "Example sentence 2 in ${sourceLanguage}."${exampleTranslationField}
                 },
                 {
-                  "text": "Example sentence 3."${exampleTranslationField}
+                  "text": "Example sentence 3 in ${sourceLanguage}."${exampleTranslationField}
                 },
                 {
-                  "text": "Example sentence 4."${exampleTranslationField}
+                  "text": "Example sentence 4 in ${sourceLanguage}."${exampleTranslationField}
                 },
                 {
-                  "text": "Example sentence 5."${exampleTranslationField}
+                  "text": "Example sentence 5 in ${sourceLanguage}."${exampleTranslationField}
                 }
               ]
             }
@@ -514,13 +522,14 @@ function getGeminiPrompt(word, targetLanguage = null) {
       `- For phrases, identify the type (idiom, compound noun, phrasal verb, collocation, etc.)
        - Provide clear definitions that explain the meaning of the phrase as a whole
        - Include pronunciation if commonly used as a unit
-       - For each definition, provide exactly 5 distinct example sentences showing the phrase in context` :
+       - For each definition, provide exactly 5 distinct example sentences showing the phrase in context
+       - All examples should be in ${sourceLanguage}` :
       `- For words, use ONLY single-word parts of speech: noun, pronoun, verb, adjective, adverb, preposition, conjunction, or interjection
        - Do NOT use compound descriptions like "verb (present participle)" or "adjective (comparative)"
        - Use only the base part of speech category
        - Provide all common parts of speech for the word
        - For each part of speech, provide at least one common definition
-       - For each definition, provide exactly 5 distinct example sentences`}
+       - For each definition, provide exactly 5 distinct example sentences in ${sourceLanguage}`}
     - If the ${inputType} is nonsensical or cannot be defined, return this exact JSON object: {"error": "${inputType.charAt(0).toUpperCase() + inputType.slice(1)} not found"}
   `;
 }
@@ -533,9 +542,10 @@ app.get("/api/gemini/:entry", async (req, res) => {
       return res.status(400).json({ error: "Missing Gemini API key. Provide x-gemini-api-key header or set GEMINI_API_KEY on server." });
     }
     const word = decodeURIComponent(req.params.entry);
-    const targetLanguage = req.query.lang || null; // optional target language
+    const sourceLanguage = req.query.sourceLang || 'English'; // content language (the language being learned)
+    const targetLanguage = req.query.lang || null; // optional target language for translations
     const model = client.getGenerativeModel({ model: "gemini-2.0-flash-lite" });
-    const prompt = getGeminiPrompt(word, targetLanguage);
+    const prompt = getGeminiPrompt(word, sourceLanguage, targetLanguage);
 
     const result = await model.generateContent(prompt);
     let responseText = result.response.text();
@@ -611,25 +621,32 @@ app.get("/api/translate/:sentence", async (req, res) => {
       return res.status(400).json({ error: "Missing Gemini API key. Provide x-gemini-api-key header or set GEMINI_API_KEY on server." });
     }
     const sentence = decodeURIComponent(req.params.sentence);
-    const targetLanguage = req.query.lang || 'Azerbaijani'; // default language
+    const sourceLanguage = req.query.sourceLang || 'English'; // source language (the language of the sentence)
+    const targetLanguage = req.query.lang || 'Azerbaijani'; // default target language
 
     const model = client.getGenerativeModel({ model: "gemini-2.0-flash-lite" });
 
+    const sourceLanguageNote = sourceLanguage && sourceLanguage !== 'English' 
+      ? `Note: The original sentence is in ${sourceLanguage}.`
+      : '';
+
     const prompt = `
-    You are a professional translator. Your task is to translate the following sentence to ${targetLanguage} and provide contextual information.
+    You are a professional translator. Your task is to translate the following ${sourceLanguage} sentence to ${targetLanguage} and provide contextual information.
+    ${sourceLanguageNote}
 
     You MUST respond with ONLY a valid JSON object. Do not include any introductory text, explanations, or markdown formatting like \`\`\`json.
 
     The JSON object must follow this exact structure:
     {
       "originalSentence": "the original sentence",
+      "sourceLanguage": "${sourceLanguage}",
       "translation": "the sentence translated to ${targetLanguage}",
       "targetLanguage": "${targetLanguage}",
       "context": "brief explanation of the meaning or context if needed",
       "keyPhrases": [
         {
-          "original": "key phrase from original",
-          "translation": "translation of this phrase",
+          "original": "key phrase from original in ${sourceLanguage}",
+          "translation": "translation of this phrase to ${targetLanguage}",
           "explanation": "brief explanation if needed"
         }
       ]

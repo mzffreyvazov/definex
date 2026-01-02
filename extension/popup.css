@@ -10,7 +10,7 @@ body {
     color: #334155;
     line-height: 1.6;
     width: 320px;
-    min-height: 280px;
+    min-height: auto;
 }
 
 .popup-container {
@@ -21,21 +21,21 @@ body {
 
 /* Header Styles */
 .popup-header {
-    padding: 20px 20px 16px;
+    padding: 16px 20px 12px;
     background-color: #ffffff;
     border-bottom: 1px solid #e2e8f0;
     text-align: center;
 }
 
 .popup-header h1 {
-    font-size: 24px;
+    font-size: 22px;
     font-weight: 600;
     color: #1e293b;
-    margin-bottom: 4px;
+    margin-bottom: 2px;
 }
 
 .subtitle {
-    font-size: 14px;
+    font-size: 13px;
     color: #64748b;
     margin: 0;
 }
@@ -43,32 +43,34 @@ body {
 /* Content Styles */
 .popup-content {
     flex: 1;
-    padding: 20px;
+    padding: 12px 16px;
     background-color: #f8fafc;
 }
 
 .control-container {
     background-color: #ffffff;
     border: 1px solid #e2e8f0;
-    border-radius: 12px;
+    border-radius: 10px;
     overflow: hidden;
 }
 
 .control-header {
-    padding: 16px 20px;
+    padding: 10px 16px;
     background-color: #f8fafc;
     border-bottom: 1px solid #e2e8f0;
 }
 
 .control-header h3 {
-    font-size: 16px;
+    font-size: 13px;
     font-weight: 600;
-    color: #1e293b;
+    color: #64748b;
     margin: 0;
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
 }
 
 .control-body {
-    padding: 20px;
+    padding: 14px 16px;
 }
 
 /* Toggle Styles */
@@ -76,7 +78,7 @@ body {
     display: flex;
     justify-content: space-between;
     align-items: center;
-    margin-bottom: 16px;
+    margin-bottom: 12px;
 }
 
 .toggle-label {
@@ -88,8 +90,8 @@ body {
 .toggle-switch {
     position: relative;
     display: inline-block;
-    width: 48px;
-    height: 28px;
+    width: 44px;
+    height: 24px;
 }
 
 .toggle-input {
@@ -108,16 +110,16 @@ body {
     bottom: 0;
     background-color: #d1d5db;
     transition: all 0.3s;
-    border-radius: 28px;
+    border-radius: 24px;
 }
 
 .toggle-slider:before {
     position: absolute;
     content: "";
-    height: 20px;
-    width: 20px;
-    left: 4px;
-    bottom: 4px;
+    height: 18px;
+    width: 18px;
+    left: 3px;
+    bottom: 3px;
     background-color: white;
     transition: all 0.3s;
     border-radius: 50%;
@@ -143,11 +145,11 @@ body {
 }
 
 .status-text {
-    font-size: 12px;
+    font-size: 11px;
     color: #199ebf;
     background: #e0f2f7;
-    padding: 6px 12px;
-    border-radius: 20px;
+    padding: 4px 10px;
+    border-radius: 16px;
     display: inline-block;
     font-weight: 500;
 }
@@ -162,9 +164,63 @@ body {
     background: #fef2f2;
 }
 
+/* Quick Settings Styles */
+.setting-group {
+    margin-bottom: 12px;
+}
+
+.setting-group:last-child {
+    margin-bottom: 0;
+}
+
+.setting-label {
+    display: block;
+    font-size: 12px;
+    font-weight: 500;
+    color: #64748b;
+    margin-bottom: 6px;
+}
+
+.setting-select {
+    width: 100%;
+    padding: 8px 12px;
+    font-size: 13px;
+    border: 1px solid #e2e8f0;
+    border-radius: 6px;
+    background-color: #ffffff;
+    color: #334155;
+    cursor: pointer;
+    transition: border-color 0.2s, box-shadow 0.2s;
+    appearance: none;
+    background-image: url("data:image/svg+xml,%3csvg xmlns='http://www.w3.org/2000/svg' fill='none' viewBox='0 0 20 20'%3e%3cpath stroke='%236b7280' stroke-linecap='round' stroke-linejoin='round' stroke-width='1.5' d='M6 8l4 4 4-4'/%3e%3c/svg%3e");
+    background-position: right 8px center;
+    background-repeat: no-repeat;
+    background-size: 16px;
+    padding-right: 32px;
+}
+
+.setting-select:hover {
+    border-color: #cbd5e1;
+}
+
+.setting-select:focus {
+    outline: none;
+    border-color: #199ebf;
+    box-shadow: 0 0 0 3px rgba(25, 158, 191, 0.1);
+}
+
+.setting-hint {
+    font-size: 11px;
+    color: #94a3b8;
+    text-align: center;
+    padding: 8px 0 0;
+    margin: 0;
+    font-style: italic;
+}
+
 /* Footer Styles */
 .popup-footer {
-    padding: 16px 20px;
+    padding: 12px 16px;
     background-color: #ffffff;
     border-top: 1px solid #e2e8f0;
 }
@@ -215,10 +271,10 @@ body {
     }
     
     .popup-content {
-        padding: 16px;
+        padding: 12px;
     }
     
     .popup-header {
-        padding: 16px;
+        padding: 12px;
     }
 }

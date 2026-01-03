@@ -6,6 +6,9 @@ import './options.css';
 // Ensure the logo image is bundled by Vite/CRX
 import logoUrl from '../../icons/logo.png?url';
 
+// Import API configuration
+import { API_URLS } from '../../config/api-config.js';
+
 type SavedWord = {
   id: string;
   type: 'word' | 'phrase' | 'sentence' | string;

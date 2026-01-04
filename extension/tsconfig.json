@@ -8,9 +8,10 @@
     "strict": true,
     "resolveJsonModule": true,
     "allowJs": true,
+    "noEmit": true,
     "types": ["chrome", "react"],
     "typeRoots": ["./node_modules/@types"]
   },
-  "include": ["src", "config", "manifest.json", "vite.config.*"]
+  "include": ["src", "manifest.json", "vite.config.*"]
 }
 

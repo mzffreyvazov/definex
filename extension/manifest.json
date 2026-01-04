@@ -3,7 +3,7 @@
   "name": "DefineX - Instant Definitions, Right on the Page",
   "version": "1.0.2",
   "description": "Get instant word, phrase, and sentence definitions with just a double-click. No tab switching required.",
-  "author": "DefineX Team",
+  "author": { "email": "contact@definex.tech" },
   "homepage_url": "https://definex.tech",
   "icons": {
     "16": "icons/icon16.png",
